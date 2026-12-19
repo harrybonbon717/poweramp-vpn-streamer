@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import argparse
 import functools
 import ipaddress
@@ -10,6 +12,7 @@ import subprocess
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import List, Optional, Tuple
 from urllib.parse import quote
 
 AUDIO_EXTS = {".flac", ".wav", ".mp3", ".m4a"}
@@ -25,12 +28,12 @@ mimetypes.add_type("audio/mp4", ".m4a")
 mimetypes.add_type("application/vnd.apple.mpegurl", ".m3u8")
 
 
-def _list_ipv4_interfaces() -> list[tuple[str, str]]:
-    results: list[tuple[str, str]] = []
+def _list_ipv4_interfaces() -> List[Tuple[str, str]]:
+    results: List[Tuple[str, str]] = []
     # Linux: ip -4 -o addr show
     try:
         out = subprocess.check_output(
-            ["ip", "-4", "-o", "addr", "show"], text=True, stderr=subprocess.DEVNULL
+            ["ip", "-4", "-o", "addr", "show"], universal_newlines=True, stderr=subprocess.DEVNULL
         )
         for line in out.splitlines():
             parts = line.split()
@@ -43,7 +46,7 @@ def _list_ipv4_interfaces() -> list[tuple[str, str]]:
 
     # macOS / BSD fallback: ifconfig
     try:
-        out = subprocess.check_output(["ifconfig"], text=True, stderr=subprocess.DEVNULL)
+        out = subprocess.check_output(["ifconfig"], universal_newlines=True, stderr=subprocess.DEVNULL)
         iface = ""
         for line in out.splitlines():
             if line and not line[0].isspace():
@@ -57,7 +60,7 @@ def _list_ipv4_interfaces() -> list[tuple[str, str]]:
     return results
 
 
-def detect_vpn_ip() -> tuple[str | None, str | None]:
+def detect_vpn_ip() -> Tuple[Optional[str], Optional[str]]:
     ifaces = _list_ipv4_interfaces()
     # 1. Prioritize Tailscale / CGNAT (100.64.0.0/10)
     for iface, ip in ifaces:
@@ -97,8 +100,8 @@ def build_base_url(scheme: str, host: str, port: int) -> str:
     return f"{scheme}://{host}" if default_port else f"{scheme}://{host}:{port}"
 
 
-def generate_playlist(music_dir: Path, base_url: str) -> tuple[Path, int]:
-    tracks: list[Path] = []
+def generate_playlist(music_dir: Path, base_url: str) -> Tuple[Path, int]:
+    tracks: List[Path] = []
     for root, dirs, files in os.walk(music_dir):
         dirs.sort()
         for name in sorted(files):
@@ -135,7 +138,7 @@ class RangeHTTPRequestHandler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
-    def _parse_range(self, range_header: str, file_size: int) -> tuple[int, int] | None:
+    def _parse_range(self, range_header: str, file_size: int) -> Optional[Tuple[int, int]]:
         m = RANGE_RE.fullmatch(range_header.strip())
         if not m:
             return None
@@ -262,11 +265,11 @@ def main() -> None:
 
     handler = functools.partial(RangeHTTPRequestHandler, directory=str(music_dir))
     server = VPNThreadingHTTPServer((bind_host, args.port), handler)
-    print(f"Dir      : {music_dir}")
-    print(f"Bind     : {bind_host}:{args.port}")
-    print(f"Address  : {server_host} [{ip_source}]")
-    print(f"Tracks   : {count} -> {playlist_path.name}")
-    print(f"Playlist : {base_url}/playlist.m3u8")
+    print(f"Dir      : {music_dir}", flush=True)
+    print(f"Bind     : {bind_host}:{args.port}", flush=True)
+    print(f"Address  : {server_host} [{ip_source}]", flush=True)
+    print(f"Tracks   : {count} -> {playlist_path.name}", flush=True)
+    print(f"Playlist : {base_url}/playlist.m3u8", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
