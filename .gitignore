@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+.env
+*.m3u8
+.DS_Store
